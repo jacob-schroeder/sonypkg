@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SonyPkg.Keys\SonyPkg.Keys.csproj" />
+  </ItemGroup>
+</Project>

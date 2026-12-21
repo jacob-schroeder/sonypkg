@@ -424,3 +424,37 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Only the loader and project definition belong in version control.
+/SonyPkg.Keys/*
+!/SonyPkg.Keys/SonyPkg.Keys.csproj
+!/SonyPkg.Keys/KeyFile.cs
+keys*.json
+*.local.json
+
+# .NET build and test output
+bin/
+obj/
+TestResults/
+*.dll
+*.exe
+
+# Rider, ReSharper and Visual Studio user settings
+.idea/
+
+# Local files
+.DS_Store
+*.pkg
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.sparseimage
+__pycache__/
+*.py[cod]
+*.pem
+*.key
+*.p12
+*.snk
+.env
+.env.*

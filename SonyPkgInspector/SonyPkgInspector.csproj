@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SonyPkg.Cli</RootNamespace>
+    <AssemblyName>sonypkg</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../SonyPkg.Core/SonyPkg.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="SonyPkg.Core/SonyPkg.Core.csproj" />
+  <Project Path="SonyPkgInspector/SonyPkgInspector.csproj" />
+  <Project Path="SonyPkg.Keys/SonyPkg.Keys.csproj" />
+  <Project Path="SonyPkg.Tests/SonyPkg.Tests.csproj" />
+</Solution>

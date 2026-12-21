@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <EnableDefaultItems>false</EnableDefaultItems>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="KeyFile.cs" />
+        <InternalsVisibleTo Include="SonyPkg.Core" />
+        <InternalsVisibleTo Include="SonyPkg.Tests" />
+    </ItemGroup>
+
+</Project>
