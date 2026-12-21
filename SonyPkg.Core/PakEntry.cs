@@ -2,7 +2,6 @@ using SonyPkg.Core.Nfsb;
 
 namespace SonyPkg.Core;
 
-/// <summary>One PAK record. Offset is its physical position in the package.</summary>
 public sealed record PakEntry(
     string Tag,
     long Offset,

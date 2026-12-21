@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace SonyPkg.Keys;
 
-/// <summary>Local settings read only when an operation needs them.</summary>
 internal sealed class KeyFile
 {
     private const string Variable = "SONYPKG_KEYS_FILE";
@@ -37,7 +36,6 @@ internal sealed class KeyFile
         if (!string.IsNullOrWhiteSpace(configured))
             return configured;
 
-        // Only probe the source tree containing this build, never the input file's directory.
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "SonyPkg.slnx")))
@@ -59,7 +57,7 @@ internal sealed class KeyFile
         }
         catch (JsonException)
         {
-            // JSON parser diagnostics can include fragments of the input.
+            // JsonException can quote part of a key in the message the CLI prints.
             throw new InvalidDataException("Invalid JSON in the local key file.");
         }
     }

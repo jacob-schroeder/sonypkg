@@ -9,7 +9,7 @@ internal static class ManifestParser
 {
     public static PackageManifest? Parse(ReadOnlySpan<byte> payload, IReadOnlyList<PakEntry> paks)
     {
-        // The fixed-width XML record can contain padding after the closing tag.
+        // The fixed-size ixml record can have padding after the closing tag.
         var end = payload.LastIndexOf("</ROOT>"u8);
         if (end < 0)
             return null;
@@ -41,6 +41,8 @@ internal static class ManifestParser
             long.TryParse(Text(name), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
 
         var tag = Text("TAG");
+        // OFFSET is relative to the layout in the manifest. Match by TAG
+        // because the PAK can sit at a different offset in the .pkg file.
         var pak = paks.FirstOrDefault(entry => entry.Tag == tag);
         return new SoftwareImage(
             Tag: tag,

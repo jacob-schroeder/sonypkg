@@ -4,11 +4,9 @@ using System.Text;
 namespace SonyPkg.Core;
 
 /// <summary>
-/// The DLM V2 file header (DEFAULT_CODE_FILE_HDR_T in gpl/uboot/x_inc/u_dlm.h).
-/// Build time has no confirmed epoch. The file signature is preserved as parsed
-/// (a single-chain decode of the header); the stored field is really its own CBC
-/// stream — verification lives in Reading/FileSignatureVerifier, see
-/// notes/signature-0x70-SOLVED.md.
+/// Sony calls this layout <c>DEFAULT_CODE_FILE_HDR_T</c> in <c>u_dlm.h</c>.
+/// The epoch for the value at 0x44 is still unknown, so <see cref="BuildTimeRaw"/>
+/// keeps the original 32 bits.
 /// </summary>
 public sealed record PackageHeader(
     string VendorId,
@@ -22,7 +20,6 @@ public sealed record PackageHeader(
 {
     public const int Size = 0x170;
 
-    /// <summary>Reads the header from already decoded bytes.</summary>
     public static PackageHeader Parse(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < Size)

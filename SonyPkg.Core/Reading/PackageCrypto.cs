@@ -2,22 +2,15 @@ using System.Security.Cryptography;
 
 namespace SonyPkg.Core.Reading;
 
-/// <summary>
-/// AES-128-CBC helpers
-/// </summary>
 internal static class PackageCrypto
 {
     public static byte[] Key => Keys.KeyFile.Current.PackageKey;
     public static byte[] Iv => Keys.KeyFile.Current.PackageIv;
 
-    /// <summary>
-    /// Decrypt a region as one fixed-IV CBC stream. A trailing partial block
-    /// (&lt;16 bytes) is XORed with key bytes key[i % 16] instead of being CBC-decrypted
-    /// (Sony extractor rule; proven round-trip exact in tools/sony_pkg_repack.py).
-    /// </summary>
     public static byte[] Decode(ReadOnlySpan<byte> data)
     {
         var input = data.ToArray();
+        // A short final block still contains data. Treating it as padding loses bytes.
         var aligned = input.Length - (input.Length % 16);
         var output = new byte[input.Length];
         using var aes = Aes.Create();

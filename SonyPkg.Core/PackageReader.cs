@@ -3,7 +3,6 @@ using SonyPkg.Core.Reading;
 
 namespace SonyPkg.Core;
 
-/// <summary>Inspects a Sony BRAVIA DLM V2 package one PAK at a time.</summary>
 public static class PackageReader
 {
     public static FirmwarePackage Read(string path)
@@ -34,7 +33,8 @@ public static class PackageReader
         if (paks.Count == 0)
             warnings.Add("The package contains no PAK records.");
 
-        // The signature digest covers every byte from the header end to EOF; re-stream it.
+        // The PAK checks used decoded bodies. The file check needs the bytes
+        // exactly as they appear on disk, so we read the file a second time.
         file.Seek(PackageHeader.Size, SeekOrigin.Begin);
         var fileSignature = FileSignatureVerifier.Verify(encodedHeader, file);
         if (!fileSignature.Verified)
@@ -44,7 +44,7 @@ public static class PackageReader
                          $"{Convert.ToHexString(fileSignature.ComputedDigest.ToArray())}.");
         }
 
-        // The manifest can describe records that follow it, so resolve sizes after reading the chain.
+        // The manifest can list PAKs that come after it in the file.
         PackageManifest? manifest = null;
         if (manifestBytes is { } xml)
         {

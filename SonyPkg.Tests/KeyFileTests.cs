@@ -5,7 +5,6 @@ using Xunit;
 
 namespace SonyPkg.Tests;
 
-// Keep the test process independent of any local key file or inherited setting.
 public sealed class SyntheticKeyFile : IDisposable
 {
     private const string Variable = "SONYPKG_KEYS_FILE";

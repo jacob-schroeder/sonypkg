@@ -1,83 +1,88 @@
 # SonyPkg
 
-SonyPkg inspects DLM V2 firmware packages for the Sony BRAVIA KD-55X720E.
-The project uses .NET 11 and C# 15.
-Open [SonyPkg.slnx](SonyPkg.slnx) in Rider or Visual Studio to see the whole solution.
+I use SonyPkg to look inside firmware updates for my Sony BRAVIA KD-55X720E.
+Give it the DLM V2 `.pkg` file from Sony's update ZIP and it'll list the
+images inside, compare their sizes with the manifest and check the package
+for errors. It opens the file read-only and doesn't connect to the TV.
 
-## Build and test
+Here's what I get with the two versions I've checked so far.
 
-Use the .NET 11 SDK from this directory. The build and tests need no
-firmware or private files. Tests generate their own synthetic inputs.
+| Firmware | File | PAK digests | Image sizes | NFSB filesystems |
+|---|---|---:|---:|---:|
+| 4.537 | `00200301_11B90000.pkg` | 9/9 | 8/8 | 2/2 |
+| 4.931 | `00200301_13430000.pkg` | 11/11 | 9/9 | 3/3 |
+
+The different counts are expected. For example, 4.931 has 11 PAK records
+but only nine images listed in the manifest, so there are nine sizes to check.
+
+## Running it
+
+You'll need the .NET 11 SDK. If you just want to explore the code, you can
+build the solution and run the tests without a firmware file or keys.
+The tests make their own sample data.
 
 ```sh
 dotnet build SonyPkg.slnx
 dotnet test SonyPkg.slnx
 ```
 
-## Local configuration
+To inspect a package, you'll need your own [key file](#key-file). Extract
+the ZIP and pass the path to the `.pkg` inside it.
 
-Package inspection requires your own key file. For a source build, save it as
-`SonyPkg.Keys/keys.local.json`. For a standalone build or a different location,
-set `SONYPKG_KEYS_FILE` to the absolute path of the file. This setting takes
-precedence over the source tree. The program reads the file on first use.
+```sh
+dotnet run --project SonyPkgInspector -- /path/to/00200301_13430000.pkg
+```
 
-The JSON object has four required fields. Use hexadecimal strings without
-prefixes or separators for the byte values.
+If you leave out the path, the inspector looks for
+`official_fw/00200301_13430000.pkg` starting at the executable and working
+up the directory tree. It tries the current working directory last.
 
-| Field | Format |
+## Key file
+
+When running from a checkout, save your file as
+`SonyPkg.Keys/keys.local.json`. You can also set `SONYPKG_KEYS_FILE` to
+an absolute path. That setting takes priority, even if the path is wrong.
+Use it if you're running the published executable outside the checkout.
+
+[KeyFile.cs](SonyPkg.Keys/KeyFile.cs) reads a single JSON object with four
+fields. Write the hex strings without spaces or a `0x` prefix.
+
+| Field | Value |
 |---|---|
 | `packageKey` | 32 hex characters |
 | `packageIv` | 32 hex characters |
-| `nfsbModulus` | 256 hex characters in big-endian order |
-| `nfsbExponent` | JSON integer |
+| `nfsbModulus` | 256 hex characters, big-endian |
+| `nfsbExponent` | Odd integer greater than 1 |
 
-The file contains plaintext secrets. Restrict access to your account.
-Git ignores the local file, and the project excludes it from build and
-publish output. Share a clean Git checkout, never a zip of your working folder.
+The file holds plaintext keys. Keep it private. Git ignores the default
+file and the build leaves it out of the output, but zipping your working
+directory can still include it.
 
-```sh
-dotnet run --project SonyPkgInspector -- /path/to/firmware.pkg
-```
+## Reading the report
 
-## Projects
+Start with the summary at the bottom. If you're comparing the report with
+a hex dump, there are a few places where the numbers can look off.
 
-| Project | Responsibility | Start here |
-|---|---|---|
-| SonyPkg.Keys | Load and validate the local configuration at runtime | [KeyFile.cs](SonyPkg.Keys/KeyFile.cs) |
-| SonyPkg.Core | Read package metadata and perform checks, one PAK at a time | [PackageReader.cs](SonyPkg.Core/PackageReader.cs) |
-| SonyPkgInspector | Handle arguments and print the report with the `sonypkg` executable | [Program.cs](SonyPkgInspector/Program.cs) and [ReportWriter.cs](SonyPkgInspector/ReportWriter.cs) |
-| SonyPkg.Tests | Check header offsets, field lengths and summary results with xUnit | [PackageHeaderTests.cs](SonyPkg.Tests/PackageHeaderTests.cs) and [FirmwarePackageTests.cs](SonyPkg.Tests/FirmwarePackageTests.cs) |
+- **Offsets.** The PAK table gives the byte position in the `.pkg` file.
+  The manifest has its own layout. Follow the tag to find the same image
+  in both tables.
+- **Sizes.** The manifest counts the entire PAK record, including 60 bytes
+  of headers. If `BODY` is 64 bytes larger than `PAYLOAD`, those extra bytes
+  are the optional OTA header.
+- **Build time.** I haven't confirmed which date Sony counts from, so the
+  report shows the four bytes at `0x44` as a hexadecimal number.
+- **Signatures.** The file signature covers the package. An NFSB image can
+  also have its own signature. An unsigned image can still pass its block
+  count, root hash and hash tree checks.
 
-The library groups PAK reading under [Reading](SonyPkg.Core/Reading/),
-XML system information and images under [Manifests](SonyPkg.Core/Manifests/),
-and filesystem checks under [Nfsb](SonyPkg.Core/Nfsb/).
-The console uses the `SonyPkg.Cli` namespace. All projects share
-[Directory.Build.props](Directory.Build.props).
+The inspector exits with `0` when all checks pass. A warning, a failed check
+or invalid input gives `1`. A missing package or directory gives `2`.
 
-## Interpreting the report
+## Finding your way around the source
 
-- The [package header](SonyPkg.Core/PackageHeader.cs) has a 56-byte build
-  version, a separate raw build time at `0x44`, four control bytes at `0x4C`,
-  and a 32-byte model field at `0x50`.
-- The library preserves the complete **256-byte file signature** at
-  `[0x70, 0x170)` and **verifies** it. On disk the field stores
-  `AES-128-CBC(SHA-256(target) || 224 zero bytes)` as its own CBC stream from
-  the package IV (the chain restarts at `0x70`), where the target is the whole
-  file with the signature field zeroed and the 112-byte header prefix left in
-  its on-disk (encrypted) form.
-- Each PAK has a physical file offset and a SHA-256 digest of its body.
-  Manifest offsets use a different logical layout. The size check compares
-  the declared image size with the full PAK record, including 60 header bytes.
-- NFSB checks cover the filesystem root hash, data block count, hash tree
-  and any present filesystem signature. The filesystem signature and the
-  package signature are separate fields.
-
-Exit code `0` means all performed checks passed. A warning, failed check,
-or invalid input returns `1`. A missing file returns `2`.
-
-## Local sample results
-
-| Firmware | Package | PAK digests | Manifest sizes | NFSB images |
-|---|---|---:|---:|---:|
-| v4.537 | `00200301_11B90000.pkg` | 9/9 | 8/8 | 2/2 |
-| v4.931 | `00200301_13430000.pkg` | 11/11 | 9/9 | 3/3 |
+To follow a package from the first byte, start with
+[PackageReader.Read](SonyPkg.Core/PackageReader.cs). If you're trying to
+trace a line of output back to the check that produced it, start at the
+other end in [ReportWriter.cs](SonyPkgInspector/ReportWriter.cs).
+[FirmwarePackage.ChecksPassed](SonyPkg.Core/FirmwarePackage.cs) decides
+whether the whole run passed.

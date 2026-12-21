@@ -1,6 +1,5 @@
 namespace SonyPkg.Core.Manifests;
 
-/// <summary>Manifest offsets use the logical layout and can differ from physical PAK offsets.</summary>
 public sealed record SoftwareImage(
     string Tag,
     string Name,
@@ -12,5 +11,6 @@ public sealed record SoftwareImage(
     string Checksum,
     long? PakRecordSize)
 {
+    // The manifest counts both PAK headers, which add 60 bytes to the body size.
     public bool SizeMatches => DeclaredSize.HasValue && DeclaredSize == PakRecordSize;
 }

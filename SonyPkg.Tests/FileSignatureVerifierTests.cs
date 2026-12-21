@@ -7,10 +7,6 @@ namespace SonyPkg.Tests;
 
 public sealed class FileSignatureVerifierTests : IClassFixture<SyntheticKeyFile>
 {
-    /// <summary>
-    /// A raw (on-disk form) 368-byte header: magic plus a deterministic
-    /// nonzero prefix, independent of the synthetic test configuration.
-    /// </summary>
     private static byte[] CreateRawHeader()
     {
         var header = new byte[PackageHeader.Size];
@@ -27,7 +23,6 @@ public sealed class FileSignatureVerifierTests : IClassFixture<SyntheticKeyFile>
         return body;
     }
 
-    /// <summary>Signs like the producer does: digest over prefix+zeroed field+body, AES-wrapped.</summary>
     private static void SignInto(byte[] rawHeader, byte[] body)
     {
         var digest = FileSignatureVerifier.ComputeDigest(rawHeader, new MemoryStream(body));
@@ -47,8 +42,6 @@ public sealed class FileSignatureVerifierTests : IClassFixture<SyntheticKeyFile>
         Assert.True(verification.FieldTailIsZero);
         Assert.Equal("VERIFIED", verification.Status);
         Assert.True(verification.StoredDigest.Span.SequenceEqual(verification.ComputedDigest.Span));
-        // Acceptance also proves the fresh CBC chain at 0x70: a decryption that
-        // continued the header-prefix chain would yield a different first block.
     }
 
     [Fact]
@@ -73,7 +66,7 @@ public sealed class FileSignatureVerifierTests : IClassFixture<SyntheticKeyFile>
         var rawHeader = CreateRawHeader();
         var body = CreateBody();
         SignInto(rawHeader, body);
-        rawHeader[0x20] ^= 0xFF; // inside the ciphertext prefix that the digest covers
+        rawHeader[0x20] ^= 0xFF;
 
         var verification = FileSignatureVerifier.Verify(rawHeader, new MemoryStream(body));
 
@@ -87,7 +80,7 @@ public sealed class FileSignatureVerifierTests : IClassFixture<SyntheticKeyFile>
         var rawHeader = CreateRawHeader();
         var body = CreateBody();
         SignInto(rawHeader, body);
-        rawHeader[0x90] ^= 0xFF; // inside the 224-byte tail that must decrypt to zeros
+        rawHeader[0x90] ^= 0xFF; // The 224-byte zero-filled tail starts here.
 
         var verification = FileSignatureVerifier.Verify(rawHeader, new MemoryStream(body));
 

@@ -5,7 +5,6 @@ using System.Text;
 
 namespace SonyPkg.Core.Nfsb;
 
-/// <summary>Reads the NFSB metadata and checks the filesystem and its own signature.</summary>
 internal static class NfsbVerifier
 {
     private const int NfsbHeaderSize = 0x1000;
@@ -36,8 +35,6 @@ internal static class NfsbVerifier
         return new NfsbImage(header, isSquashFs, Verify(header, payload));
     }
 
-    /// <summary>Rebuild the verity tree from the filesystem image and compare
-    /// root hash, data-block count and stored hash-tree tail; verify the RSA sig.</summary>
     private static NfsbVerification Verify(NfsbHeader nfsb, ReadOnlySpan<byte> payload)
     {
         var details = new List<string>();
@@ -47,7 +44,6 @@ internal static class NfsbVerifier
         var blocksOk = dblocks == nfsb.DataBlocks;
         details.Add(blocksOk ? "data_blocks match" : $"data_blocks MISMATCH (image {dblocks} vs header {nfsb.DataBlocks})");
 
-        // level 0: leaf hashes over 4096-byte data blocks
         var blocks = new List<byte[]> { PackLevels(LeafHashes(fs, salt)) };
         var levels = VerityLevels(dblocks);
         for (var level = 1; level < levels; level++)
@@ -59,7 +55,8 @@ internal static class NfsbVerifier
         var rootOk = Convert.ToHexString(root).Equals(nfsb.RootHashHex, StringComparison.OrdinalIgnoreCase);
         details.Add(rootOk ? "root hash match" : "root hash MISMATCH");
 
-        // device tail = levels stored top-first, each 4096-aligned
+        // We built the tree from the leaves up. The image stores the top
+        // level first, with each level padded to a 4 KiB boundary.
         var tail = new byte[blocks.Sum(b => b.Length)];
         var pos = 0;
         for (var i = blocks.Count - 1; i >= 0; i--)
@@ -71,7 +68,6 @@ internal static class NfsbVerifier
         var tailOk = storedTail.SequenceEqual(tail);
         details.Add(tailOk ? "verity tail match" : $"verity tail MISMATCH (stored {storedTail.Length} vs rebuilt {tail.Length} bytes)");
 
-        // Verify the signature over the NFSB header.
         bool? rsaOk = null;
         if (nfsb.Signature.Span.ContainsAnyExcept((byte)0))
         {
@@ -103,7 +99,6 @@ internal static class NfsbVerifier
         return result;
     }
 
-    /// <summary>Pack 32-byte hashes into 4096-byte blocks (128 nodes each, zero-padded).</summary>
     private static byte[] PackLevels(List<byte[]> hashes)
     {
         var blocks = (hashes.Count + 127) / 128;
@@ -115,9 +110,10 @@ internal static class NfsbVerifier
         return output;
     }
 
-    /// <summary>Kernel dm-verity level count: while ((dblocks-1) &gt;&gt; (7*L)) L++.</summary>
     private static int VerityLevels(long dblocks)
     {
+        // Each 4 KiB block holds 128 hashes, so one level accounts for seven
+        // bits of the last block's index. Block numbering starts at zero.
         var levels = 0;
         while ((dblocks - 1) >> (7 * levels) != 0)
         {
